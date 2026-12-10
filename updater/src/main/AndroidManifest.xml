@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Lets the app hand a downloaded update to Android's installer. On Android TV, where
+         there may be no settings screen for it, grant it with:
+         adb shell appops set <package> REQUEST_INSTALL_PACKAGES allow -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Android 12 and later: lets the app update itself without asking every time. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
+    <application>
+        <activity
+            android:name="io.github.adamstottdev.updater.UpdateActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="io.github.adamstottdev.updater"
+            android:theme="@style/Updater.Theme" />
+
+        <receiver
+            android:name="io.github.adamstottdev.updater.InstallResultReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

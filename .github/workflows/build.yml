@@ -1,0 +1,48 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Test and build
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :updater:testDebugUnitTest :updater:assembleRelease \
+            :updater:publishToMavenLocal -PlibVersion="${GITHUB_REF_NAME}"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: updater
+          path: |
+            updater/build/outputs/aar/*.aar
+            updater/build/reports/tests/
+
+      # A tag such as v1.0.0 makes a release; JitPack then builds that tag for apps to use.
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp updater/build/outputs/aar/updater-release.aar "android-release-updater-${GITHUB_REF_NAME}.aar"
+          gh release create "${GITHUB_REF_NAME}" "android-release-updater-${GITHUB_REF_NAME}.aar" \
+            --title "${GITHUB_REF_NAME}" --generate-notes

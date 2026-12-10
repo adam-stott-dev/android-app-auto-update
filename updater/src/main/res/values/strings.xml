@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="updater_checking">Checking for updates…</string>
+    <string name="updater_up_to_date">You\'re up to date</string>
+    <string name="updater_up_to_date_detail">Version %1$s is the newest.</string>
+    <string name="updater_available">Update available</string>
+    <string name="updater_available_detail">Version %1$s is ready. You have %2$s.</string>
+    <string name="updater_update_now">Update now</string>
+    <string name="updater_later">Later</string>
+    <string name="updater_skip">Skip this version</string>
+    <string name="updater_downloading">Downloading %1$s…</string>
+    <string name="updater_downloading_detail">%1$d%% (%2$s of %3$s MB)</string>
+    <string name="updater_downloading_unknown">%1$s MB</string>
+    <string name="updater_cancel">Cancel</string>
+    <string name="updater_installing">Installing %1$s…</string>
+    <string name="updater_installing_detail">Android may ask you to confirm. Your settings are kept.</string>
+    <string name="updater_permission">Allow updates</string>
+    <string name="updater_permission_detail">Android needs your OK for this app to install its own updates. Open settings, find this app under unknown sources (or "Install unknown apps") and allow it, then press Back.</string>
+    <string name="updater_permission_no_screen">This device has no settings screen for this. Use the adb command below from a computer, then try again.</string>
+    <string name="updater_permission_adb">Or from a computer: %1$s</string>
+    <string name="updater_open_settings">Open settings</string>
+    <string name="updater_failed">The update didn\'t work</string>
+    <string name="updater_install_failed">Android didn\'t install the update.</string>
+    <string name="updater_try_again">Try again</string>
+    <string name="updater_close">Close</string>
+    <string name="updater_ok">OK</string>
+    <string name="updater_banner">%1$s %2$s is ready. Open the app to update.</string>
+</resources>
