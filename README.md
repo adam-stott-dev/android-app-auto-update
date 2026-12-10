@@ -1,4 +1,4 @@
-# android-release-updater
+# android-app-auto-update
 
 Keep a sideloaded Android app up to date from its GitHub releases. Made for Android TV
 (everything works with a remote), and works the same on phones and tablets.
@@ -35,7 +35,7 @@ dependencyResolutionManagement {
 
 ```kotlin
 dependencies {
-    implementation("com.github.adam-stott-dev:android-release-updater:v1.0.0")
+    implementation("com.github.adam-stott-dev:android-app-auto-update:v1.0.0")
 }
 ```
 

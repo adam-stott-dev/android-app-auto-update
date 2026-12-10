@@ -43,6 +43,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp updater/build/outputs/aar/updater-release.aar "android-release-updater-${GITHUB_REF_NAME}.aar"
-          gh release create "${GITHUB_REF_NAME}" "android-release-updater-${GITHUB_REF_NAME}.aar" \
+          cp updater/build/outputs/aar/updater-release.aar "android-app-auto-update-${GITHUB_REF_NAME}.aar"
+          gh release create "${GITHUB_REF_NAME}" "android-app-auto-update-${GITHUB_REF_NAME}.aar" \
             --title "${GITHUB_REF_NAME}" --generate-notes

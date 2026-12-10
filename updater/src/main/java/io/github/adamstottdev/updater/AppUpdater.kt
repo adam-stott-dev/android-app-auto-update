@@ -336,5 +336,5 @@ object AppUpdater {
         context.applicationInfo.loadLabel(context.packageManager).toString()
 
     private fun userAgent(context: Context) =
-        "${context.packageName}/${installedVersion(context)} (Android ${Build.VERSION.RELEASE}) android-release-updater"
+        "${context.packageName}/${installedVersion(context)} (Android ${Build.VERSION.RELEASE}) android-app-auto-update"
 }

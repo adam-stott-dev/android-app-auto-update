@@ -48,7 +48,7 @@ publishing {
     publications {
         register<MavenPublication>("release") {
             groupId = "io.github.adam-stott-dev"
-            artifactId = "android-release-updater"
+            artifactId = "android-app-auto-update"
             version = libVersion
             afterEvaluate { from(components["release"]) }
         }

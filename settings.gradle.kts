@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "android-release-updater"
+rootProject.name = "android-app-auto-update"
 include(":updater")
