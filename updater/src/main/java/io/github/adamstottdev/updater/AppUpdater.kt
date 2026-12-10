@@ -85,6 +85,12 @@ object AppUpdater {
     /** Whether the user has allowed this app to install updates. */
     fun canInstall(context: Context) = ApkInstaller.canInstall(context)
 
+    /**
+     * Opens Android's screen where the user allows this app to install updates.
+     * Returns false if the device has none (common on Android TV); use [adbGrantCommand] then.
+     */
+    fun openInstallPermissionScreen(context: Context) = ApkInstaller.openInstallPermissionScreen(context)
+
     /** The adb command that allows installs, for TVs without a settings screen for it. */
     fun adbGrantCommand(context: Context) = ApkInstaller.adbGrantCommand(context)
 
@@ -296,7 +302,6 @@ object AppUpdater {
         if (state !is UpdateState.Downloading && state !is UpdateState.Installing) setState(UpdateState.Idle)
     }
 
-    internal fun openInstallPermissionScreen(context: Context) = ApkInstaller.openInstallPermissionScreen(context)
 
     @Throws(IOException::class)
     private fun downloadAndVerify(app: Context, release: Release, progress: ApkDownloader.Progress?): File =
