@@ -1,0 +1,49 @@
+site_name: android-app-auto-update
+site_description: Keep a sideloaded Android or Android TV app up to date from its releases.
+site_url: https://adam-stott-dev.github.io/android-app-auto-update/
+repo_url: https://github.com/adam-stott-dev/android-app-auto-update
+repo_name: adam-stott-dev/android-app-auto-update
+copyright: MIT licence
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: blue
+      toggle:
+        icon: material/weather-night
+        name: Dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: blue
+      toggle:
+        icon: material/weather-sunny
+        name: Light mode
+  features:
+    - content.code.copy
+    - navigation.sections
+    - search.highlight
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+nav:
+  - Overview: index.md
+  - Getting started: getting-started.md
+  - Where updates come from: sources.md
+  - Choosing the APK: choosing-apks.md
+  - Options: configuration.md
+  - Beta channel: beta.md
+  - Checksums and safety: checksums.md
+  - Events: events.md
+  - Android TV: android-tv.md
+  - Publishing releases: publishing-releases.md
+  - API reference: api/index.html
+  - Changelog: changelog.md

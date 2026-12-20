@@ -2,6 +2,7 @@ plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.android")
     id("com.vanniktech.maven.publish")
+    id("org.jetbrains.dokka")
 }
 
 val libVersion = (findProperty("libVersion") as String?)?.removePrefix("v") ?: "0.0.0-SNAPSHOT"
@@ -28,6 +29,17 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+// API reference for the docs site: ./gradlew :updater:dokkaGeneratePublicationHtml
+dokka {
+    moduleName.set("android-app-auto-update")
+    dokkaSourceSets.configureEach {
+        sourceLink {
+            localDirectory.set(file("src/main/java"))
+            remoteUrl("https://github.com/adam-stott-dev/android-app-auto-update/blob/main/updater/src/main/java")
+        }
     }
 }
 
