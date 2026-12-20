@@ -7,6 +7,9 @@
   `UpdateSource`. `UpdaterConfig(owner, repo)` still works for GitHub.
 - **Smarter APK choice:** releases with several APKs get the one for the device's CPU type,
   and TV or phone builds go to the right devices. Replace the rules with `assetSelector`.
+- **Adjustable timing:** users can change how often updates are checked
+  (`setCheckIntervalHours`) and how often the message repeats (`setReminderIntervalHours`,
+  or 0 for only when the app is opened). `reminderIntervalHours` sets the default.
 - **Beta channel:** `AppUpdater.setBetaEnabled` lets users opt in to pre-releases.
 - **Checksums:** downloads are checked against the SHA-256 GitHub records for each file, a
   checksum file in the release, or the JSON file's `sha256`. `requireChecksum` refuses

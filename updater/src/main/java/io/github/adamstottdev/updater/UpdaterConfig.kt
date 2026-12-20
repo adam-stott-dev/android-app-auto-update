@@ -8,7 +8,10 @@ package io.github.adamstottdev.updater
  * @param assetPattern Which of a release's files are APKs to consider.
  * @param assetSelector Picks one APK for this device among those that match [assetPattern].
  * @param includePrereleases Offer pre-releases until the user changes the beta setting.
- * @param checkIntervalHours How often the background check runs while automatic checks are on.
+ * @param checkIntervalHours How often the background check runs, until the user changes it.
+ * @param reminderIntervalHours The least time between background messages about the same
+ *   version, until the user changes it. 0 means no background messages: the update is only
+ *   offered when the app is opened.
  * @param autoCheckByDefault Whether automatic checks are on before the user changes the setting.
  * @param downloadInBackground Download a new version as soon as it is found, so installing is instant.
  * @param backgroundPrompt How to tell the user about an update found while the app isn't open.
@@ -21,6 +24,7 @@ class UpdaterConfig @JvmOverloads constructor(
     val assetSelector: AssetSelector = AssetSelector.Default,
     val includePrereleases: Boolean = false,
     val checkIntervalHours: Long = 24,
+    val reminderIntervalHours: Long = 24,
     val autoCheckByDefault: Boolean = true,
     val downloadInBackground: Boolean = true,
     val backgroundPrompt: BackgroundPrompt = BackgroundPrompt.BANNER,
@@ -33,6 +37,7 @@ class UpdaterConfig @JvmOverloads constructor(
         assetPattern: Regex = Regex("""(?i).*\.apk$"""),
         includePrereleases: Boolean = false,
         checkIntervalHours: Long = 24,
+        reminderIntervalHours: Long = 24,
         autoCheckByDefault: Boolean = true,
         downloadInBackground: Boolean = true,
         backgroundPrompt: BackgroundPrompt = BackgroundPrompt.BANNER,
@@ -45,6 +50,7 @@ class UpdaterConfig @JvmOverloads constructor(
         assetSelector = assetSelector,
         includePrereleases = includePrereleases,
         checkIntervalHours = checkIntervalHours,
+        reminderIntervalHours = reminderIntervalHours,
         autoCheckByDefault = autoCheckByDefault,
         downloadInBackground = downloadInBackground,
         backgroundPrompt = backgroundPrompt,
@@ -53,6 +59,7 @@ class UpdaterConfig @JvmOverloads constructor(
 
     init {
         require(checkIntervalHours >= 1) { "checkIntervalHours must be at least 1" }
+        require(reminderIntervalHours >= 0) { "reminderIntervalHours can't be negative" }
     }
 }
 
