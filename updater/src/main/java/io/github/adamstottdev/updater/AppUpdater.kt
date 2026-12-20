@@ -1,7 +1,10 @@
 package io.github.adamstottdev.updater
 
 import android.app.Activity
+import android.app.UiModeManager
 import android.content.Context
+import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -19,7 +22,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * Keeps an app up to date from its GitHub releases.
+ * Keeps an app up to date from its releases.
  *
  * Call [init] from `Application.onCreate`. After that the updater checks in the background
  * (daily by default), downloads a new version, and offers it on a remote-friendly screen.
@@ -40,6 +43,10 @@ object AppUpdater {
     @Volatile
     var promptGate: PromptGate = PromptGate { true }
 
+    /** Receives [UpdateEvent]s for logging or analytics. May be called on a background thread. */
+    @Volatile
+    var eventListener: UpdateEventListener? = null
+
     private val main = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "app-updater").apply { isDaemon = true } }
     private val downloadLock = Any()
@@ -58,11 +65,22 @@ object AppUpdater {
     fun init(context: Context, config: UpdaterConfig) {
         val app = context.applicationContext
         configOrNull = config
-        schedule(app)
-        // Once the new version is installed, its download isn't needed any more.
         val store = UpdateStore(app)
+        if (store.sourceKey != config.source.key) {
+            store.clearCache()
+            store.sourceKey = config.source.key
+        }
+        schedule(app)
+        val installed = installedVersion(app)
+        // Once the new version is installed, its download isn't needed any more.
         val latest = store.latest
-        if (latest == null || !Version.isNewer(latest.version, installedVersion(app))) store.cleanDownloads()
+        if (latest == null || !Version.isNewer(latest.version, installed)) store.cleanDownloads()
+        val previous = store.lastRunVersion
+        store.lastRunVersion = installed
+        if (previous != null && Version.isNewer(installed, previous)) {
+            // Posted so a listener set right after init() still hears it.
+            main.post { emit(UpdateEvent.UpdateInstalled(previous, installed)) }
+        }
     }
 
     fun isAutoCheckEnabled(context: Context) = UpdateStore(context).autoCheck(config.autoCheckByDefault)
@@ -70,6 +88,17 @@ object AppUpdater {
     fun setAutoCheckEnabled(context: Context, enabled: Boolean) {
         UpdateStore(context).setAutoCheck(enabled)
         schedule(context.applicationContext)
+    }
+
+    /** Whether the user gets pre-releases (a beta channel). Starts as the config's includePrereleases. */
+    fun isBetaEnabled(context: Context) = UpdateStore(context).beta(config.includePrereleases)
+
+    /** Turns pre-releases on or off for this user. Takes effect at the next check. */
+    fun setBetaEnabled(context: Context, enabled: Boolean) {
+        val store = UpdateStore(context)
+        if (store.beta(config.includePrereleases) == enabled) return
+        store.setBeta(enabled)
+        store.clearCache()
     }
 
     /** When the last successful check finished, or 0 if never. */
@@ -100,14 +129,21 @@ object AppUpdater {
         "0"
     }
 
+    /** This device's CPU types and whether it's a TV, as used to choose an APK. */
+    fun deviceInfo(context: Context): DeviceInfo {
+        val ui = context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+        val tv = ui?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
+            context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+        return DeviceInfo(Build.SUPPORTED_ABIS.toList(), tv)
+    }
+
     private fun schedule(app: Context) {
         val wm = WorkManager.getInstance(app)
         if (!isAutoCheckEnabled(app)) {
             wm.cancelUniqueWork(WORK_NAME)
             return
         }
-        val hours = config.checkIntervalHours
-        val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(hours, TimeUnit.HOURS)
+        val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(config.checkIntervalHours, TimeUnit.HOURS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setInitialDelay(15, TimeUnit.MINUTES) // not while the app is starting up
             .build()
@@ -136,6 +172,7 @@ object AppUpdater {
         if (shownThisRun == release.version) return false
         shownThisRun = release.version
         activity.startActivity(UpdateActivity.intent(activity, check = false))
+        emit(UpdateEvent.UpdateOffered(release, OfferKind.OPENED_APP))
         return true
     }
 
@@ -160,29 +197,56 @@ object AppUpdater {
         main.post { listeners.forEach { it(s) } }
     }
 
+    private fun emit(event: UpdateEvent) {
+        try {
+            eventListener?.onEvent(event)
+        } catch (e: Exception) {
+            Log.w(TAG, "Event listener failed", e)
+        }
+    }
+
     // ---- Checking ----------------------------------------------------------------------------
 
-    /** Asks GitHub for the newest release. Blocking. Returns it, or null if there are no usable releases. */
+    /** Asks the source for the newest release. Blocking. Returns it, or null if there are no usable releases. */
     @Throws(IOException::class)
     internal fun fetchLatest(context: Context): Release? {
         val store = UpdateStore(context)
-        val client = GitHubReleases(config, userAgent(context))
         // Re-use the saved answer only if we still have one to re-use.
         val etag = if (store.latest != null) store.etag else null
         return try {
-            when (val r = client.fetch(etag)) {
-                is GitHubReleases.Result.NotModified -> store.latest
-                is GitHubReleases.Result.Found -> {
-                    store.latest = r.release
+            when (val r = config.source.fetch(http(context), etag)) {
+                is UpdateSource.Fetched.NotModified -> store.latest
+                is UpdateSource.Fetched.Releases -> {
+                    val release = Release.newest(
+                        r.releases, config.assetPattern, config.assetSelector, deviceInfo(context), isBetaEnabled(context),
+                    )
+                    store.latest = release
                     store.etag = r.etag
-                    r.release
+                    release
                 }
             }.also {
                 store.lastCheckAt = System.currentTimeMillis()
                 store.lastError = null
             }
         } catch (e: IOException) {
-            store.lastError = e.message ?: "Couldn't reach GitHub"
+            store.lastError = e.message ?: "Couldn't reach the update server"
+            throw e
+        } catch (e: org.json.JSONException) {
+            store.lastError = "The update server sent something unexpected"
+            throw IOException(store.lastError, e)
+        }
+    }
+
+    /** Fetches and reports events; returns the newer release or null. */
+    @Throws(IOException::class)
+    private fun check(app: Context, manual: Boolean): Release? {
+        emit(UpdateEvent.CheckStarted(manual))
+        try {
+            val release = fetchLatest(app)?.takeIf { Version.isNewer(it.version, installedVersion(app)) }
+            emit(UpdateEvent.CheckFinished(manual, release))
+            return release
+        } catch (e: IOException) {
+            emit(UpdateEvent.CheckFailed(manual, e.message ?: "Check failed"))
             throw e
         }
     }
@@ -197,12 +261,9 @@ object AppUpdater {
         setState(UpdateState.Checking)
         executor.execute {
             try {
-                val release = fetchLatest(app)
+                val release = check(app, manual = true)
                 val installed = installedVersion(app)
-                setState(
-                    if (release != null && Version.isNewer(release.version, installed)) UpdateState.Available(release, installed)
-                    else UpdateState.UpToDate(installed)
-                )
+                setState(if (release != null) UpdateState.Available(release, installed) else UpdateState.UpToDate(installed))
             } catch (e: IOException) {
                 setState(UpdateState.Failed(e.message ?: "Couldn't check for updates", null))
             }
@@ -220,23 +281,22 @@ object AppUpdater {
         else setState(UpdateState.Available(release, installedVersion(context)))
     }
 
-    /** The daily background check. Blocking; runs on WorkManager's thread. */
+    /** The periodic background check. Blocking; runs on WorkManager's thread. */
     internal fun backgroundCheck(context: Context) {
         val app = context.applicationContext
         if (!isAutoCheckEnabled(app)) return
         val release = try {
-            fetchLatest(app)
+            check(app, manual = false)
         } catch (e: IOException) {
             Log.i(TAG, "Update check failed: ${e.message}")
             return
         } ?: return
         val store = UpdateStore(app)
-        if (!Version.isNewer(release.version, installedVersion(app))) return
         if (store.skippedVersion == release.version) return
         Log.i(TAG, "Version ${release.version} is available")
         if (config.downloadInBackground && canInstall(app)) {
             try {
-                downloadAndVerify(app, release, null)
+                downloadAndVerify(app, release, background = true, progress = null)
             } catch (e: IOException) {
                 Log.i(TAG, "Background download failed: ${e.message}")
             }
@@ -252,9 +312,13 @@ object AppUpdater {
         if (!promptGate.canPrompt() || UpdateActivity.isVisible) return
         when (config.backgroundPrompt) {
             BackgroundPrompt.NONE -> return
-            BackgroundPrompt.BANNER -> UpdateBanner.show(app, app.getString(R.string.updater_banner, appName(app), release.version))
+            BackgroundPrompt.BANNER -> {
+                UpdateBanner.show(app, app.getString(R.string.updater_banner, appName(app), release.version))
+                emit(UpdateEvent.UpdateOffered(release, OfferKind.BANNER))
+            }
             BackgroundPrompt.SCREEN -> try {
                 app.startActivity(UpdateActivity.intent(app, check = false))
+                emit(UpdateEvent.UpdateOffered(release, OfferKind.SCREEN))
             } catch (e: Exception) {
                 Log.w(TAG, "Couldn't open the update screen", e)
                 return
@@ -276,15 +340,23 @@ object AppUpdater {
         cancelDownload = false
         setState(UpdateState.Downloading(release, 0, release.apkSize))
         executor.execute {
-            try {
-                val apk = downloadAndVerify(app, release) { done, total ->
+            val apk = try {
+                downloadAndVerify(app, release, background = false) { done, total ->
                     setState(UpdateState.Downloading(release, done, total))
                 }
-                setState(UpdateState.Installing(release))
-                ApkInstaller.install(app, apk)
             } catch (e: Exception) {
                 if (cancelDownload) setState(UpdateState.Available(release, installedVersion(app)))
-                else setState(UpdateState.Failed(e.message ?: "The update failed", release))
+                else setState(UpdateState.Failed(e.message ?: "The download failed", release))
+                return@execute
+            }
+            try {
+                setState(UpdateState.Installing(release))
+                emit(UpdateEvent.InstallStarted(release))
+                ApkInstaller.install(app, apk)
+            } catch (e: Exception) {
+                val msg = e.message ?: "The update failed"
+                emit(UpdateEvent.InstallFailed(release, msg))
+                setState(UpdateState.Failed(msg, release))
             }
         }
     }
@@ -295,6 +367,7 @@ object AppUpdater {
 
     internal fun skip(context: Context, release: Release) {
         UpdateStore(context).skippedVersion = release.version
+        emit(UpdateEvent.UpdateSkipped(release))
         setState(UpdateState.Idle)
     }
 
@@ -302,22 +375,34 @@ object AppUpdater {
         if (state !is UpdateState.Downloading && state !is UpdateState.Installing) setState(UpdateState.Idle)
     }
 
-
     @Throws(IOException::class)
-    private fun downloadAndVerify(app: Context, release: Release, progress: ApkDownloader.Progress?): File =
-        synchronized(downloadLock) {
-            val store = UpdateStore(app)
-            val target = store.apkFile(release)
-            store.cleanDownloads(keep = target)
+    private fun downloadAndVerify(
+        app: Context,
+        release: Release,
+        background: Boolean,
+        progress: ApkDownloader.Progress?,
+    ): File = synchronized(downloadLock) {
+        val store = UpdateStore(app)
+        val target = store.apkFile(release)
+        store.cleanDownloads(keep = target)
+        emit(UpdateEvent.DownloadStarted(release, background))
+        try {
             val apk = ApkDownloader(userAgent(app)).download(release, target, progress) { cancelDownload }
-            try {
+            val checked = try {
+                val ok = Checksum.verify(http(app), release, apk, config.requireChecksum)
                 ApkVerifier.verify(app, apk)
+                ok
             } catch (e: IOException) {
                 apk.delete()
                 throw e
             }
+            emit(UpdateEvent.DownloadFinished(release, background, checked))
             apk
+        } catch (e: IOException) {
+            emit(UpdateEvent.DownloadFailed(release, background, e.message ?: "Download failed"))
+            throw e
         }
+    }
 
     internal fun installWaitingForUser() {
         // Android's own screen is up; nothing to do until it answers.
@@ -327,13 +412,23 @@ object AppUpdater {
         val release = (state as? UpdateState.Installing)?.release ?: availableUpdate(context)
         when {
             success -> setState(UpdateState.Idle)
-            cancelled && release != null -> setState(UpdateState.Available(release, installedVersion(context)))
-            else -> setState(UpdateState.Failed(message ?: context.getString(R.string.updater_install_failed), release))
+            cancelled -> {
+                emit(UpdateEvent.InstallCancelled(release))
+                if (release != null) setState(UpdateState.Available(release, installedVersion(context)))
+                else setState(UpdateState.Idle)
+            }
+            else -> {
+                val msg = message ?: context.getString(R.string.updater_install_failed)
+                emit(UpdateEvent.InstallFailed(release, msg))
+                setState(UpdateState.Failed(msg, release))
+            }
         }
     }
 
     private fun appName(context: Context): String =
         context.applicationInfo.loadLabel(context.packageManager).toString()
+
+    private fun http(context: Context) = Http(userAgent(context))
 
     private fun userAgent(context: Context) =
         "${context.packageName}/${installedVersion(context)} (Android ${Build.VERSION.RELEASE}) android-app-auto-update"

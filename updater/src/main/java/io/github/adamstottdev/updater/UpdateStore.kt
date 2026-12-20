@@ -12,6 +12,22 @@ internal class UpdateStore(context: Context) {
     fun autoCheck(default: Boolean) = prefs.getBoolean(KEY_AUTO, default)
     fun setAutoCheck(on: Boolean) = prefs.edit().putBoolean(KEY_AUTO, on).apply()
 
+    fun beta(default: Boolean) = prefs.getBoolean(KEY_BETA, default)
+    fun setBeta(on: Boolean) = prefs.edit().putBoolean(KEY_BETA, on).apply()
+
+    /** The source the cached answer came from. */
+    var sourceKey: String?
+        get() = prefs.getString(KEY_SOURCE, null)
+        set(v) = prefs.edit().putString(KEY_SOURCE, v).apply()
+
+    /** The app version seen on the last start, to notice when an update was installed. */
+    var lastRunVersion: String?
+        get() = prefs.getString(KEY_RUN_VERSION, null)
+        set(v) = prefs.edit().putString(KEY_RUN_VERSION, v).apply()
+
+    /** Forget the cached answer so the next check starts fresh. */
+    fun clearCache() = prefs.edit().remove(KEY_ETAG).remove(KEY_LATEST).apply()
+
     var lastCheckAt: Long
         get() = prefs.getLong(KEY_LAST_CHECK, 0L)
         set(v) = prefs.edit().putLong(KEY_LAST_CHECK, v).apply()
@@ -58,6 +74,9 @@ internal class UpdateStore(context: Context) {
 
     private companion object {
         const val KEY_AUTO = "auto_check"
+        const val KEY_BETA = "beta"
+        const val KEY_SOURCE = "source"
+        const val KEY_RUN_VERSION = "last_run_version"
         const val KEY_LAST_CHECK = "last_check_at"
         const val KEY_LAST_ERROR = "last_error"
         const val KEY_ETAG = "etag"
