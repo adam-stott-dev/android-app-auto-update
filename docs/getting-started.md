@@ -45,6 +45,8 @@ override fun onResume() {
 AppUpdater.checkNow(context)                   // "Check for updates" button
 AppUpdater.setAutoCheckEnabled(context, on)    // "Check automatically" switch
 AppUpdater.setBetaEnabled(context, on)         // "Get beta versions" switch
+AppUpdater.setCheckIntervalHours(context, 168) // "Check weekly"
+AppUpdater.setReminderIntervalHours(context, 0) // "Only remind me when I open the app"
 AppUpdater.canInstall(context)                 // has the user allowed installs?
 AppUpdater.openInstallPermissionScreen(context)
 AppUpdater.lastCheckTime(context)              // 0 if never
@@ -63,7 +65,8 @@ background message straight away.
 ## What the user sees
 
 1. After a background check finds a new version, a short message appears at the bottom of
-   the screen for 12 seconds, at most once every 20 hours. It never takes focus.
+   the screen for 12 seconds. It never takes focus, and repeats at most once a day by default
+   (`reminderIntervalHours`).
 2. Next time they open your app, **Update available** shows the release notes with
    **Update now**, **Later** and **Skip this version**.
 3. **Update now** downloads (if it hasn't already) and hands the APK to Android, which asks

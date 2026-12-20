@@ -31,8 +31,8 @@ import java.util.concurrent.TimeUnit
 object AppUpdater {
     private const val TAG = "AppUpdater"
     private const val WORK_NAME = "app-updater-check"
-    /** Don't repeat the background message for the same version more often than this. */
-    private const val ANNOUNCE_EVERY_MS = 20 * 60 * 60 * 1000L
+    /** Checks don't run exactly on time, so a reminder may come this much early. */
+    private const val REMINDER_SLACK = 0.8
 
     @Volatile
     private var configOrNull: UpdaterConfig? = null
@@ -90,6 +90,28 @@ object AppUpdater {
         schedule(context.applicationContext)
     }
 
+    /** Hours between background checks for this user. Starts as the config's checkIntervalHours. */
+    fun checkIntervalHours(context: Context) = UpdateStore(context).checkHours(config.checkIntervalHours)
+
+    /** Changes how often the background check runs (at most hourly). */
+    fun setCheckIntervalHours(context: Context, hours: Long) {
+        require(hours >= 1) { "hours must be at least 1" }
+        UpdateStore(context).setCheckHours(hours)
+        schedule(context.applicationContext)
+    }
+
+    /**
+     * Least hours between background messages about the same version, for this user. 0 means
+     * none: the update is only offered when the app is opened. Starts as the config's
+     * reminderIntervalHours.
+     */
+    fun reminderIntervalHours(context: Context) = UpdateStore(context).reminderHours(config.reminderIntervalHours)
+
+    fun setReminderIntervalHours(context: Context, hours: Long) {
+        require(hours >= 0) { "hours can't be negative" }
+        UpdateStore(context).setReminderHours(hours)
+    }
+
     /** Whether the user gets pre-releases (a beta channel). Starts as the config's includePrereleases. */
     fun isBetaEnabled(context: Context) = UpdateStore(context).beta(config.includePrereleases)
 
@@ -143,7 +165,7 @@ object AppUpdater {
             wm.cancelUniqueWork(WORK_NAME)
             return
         }
-        val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(config.checkIntervalHours, TimeUnit.HOURS)
+        val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(checkIntervalHours(app), TimeUnit.HOURS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setInitialDelay(15, TimeUnit.MINUTES) // not while the app is starting up
             .build()
@@ -307,7 +329,10 @@ object AppUpdater {
     private fun announce(app: Context, release: Release) {
         val store = UpdateStore(app)
         val now = System.currentTimeMillis()
-        if (store.announcedVersion == release.version && now - store.announcedAt < ANNOUNCE_EVERY_MS) return
+        val reminderHours = reminderIntervalHours(app)
+        if (reminderHours == 0L) return
+        val gapMs = (reminderHours * 3_600_000L * REMINDER_SLACK).toLong()
+        if (store.announcedVersion == release.version && now - store.announcedAt < gapMs) return
         if (!(app.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive) return
         if (!promptGate.canPrompt() || UpdateActivity.isVisible) return
         when (config.backgroundPrompt) {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1
+
+- **Adjustable timing:** users can change how often updates are checked
+  (`setCheckIntervalHours`) and how often the message repeats (`setReminderIntervalHours`,
+  or 0 for only when the app is opened). `reminderIntervalHours` sets the default.
+
 ## 1.1.0
 
 - **More places to get updates from:** GitLab (`GitLabSource`), Codeberg, Gitea and Forgejo
