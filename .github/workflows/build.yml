@@ -1,20 +1,41 @@
 name: Build
 
+# Pull requests: test and build.
+# Merges to main: test, build and publish the next version as a GitHub release,
+# which JitPack then serves to apps. The version is MAJOR.MINOR from version.txt
+# plus the next patch number, so 1.0 gives v1.0.0, v1.0.1, ... Change version.txt
+# to start a new minor or major version.
 on:
   push:
     branches: [main]
-    tags: ["v*"]
+    paths-ignore:
+      - "**.md"
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Work out the version
+        id: version
+        run: |
+          base=$(tr -d '[:space:]' < version.txt)
+          last=$(git tag --list "v${base}.*" | sed "s/^v${base}\.//" | grep -E '^[0-9]+$' | sort -n | tail -1)
+          if [ -z "$last" ]; then next=0; else next=$((last + 1)); fi
+          echo "tag=v${base}.${next}" >> "$GITHUB_OUTPUT"
+          echo "Version: v${base}.${next}"
 
       - uses: actions/setup-java@v4
         with:
@@ -27,7 +48,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon :updater:testDebugUnitTest :updater:assembleRelease \
-            :updater:publishToMavenLocal -PlibVersion="${GITHUB_REF_NAME}"
+            :updater:publishToMavenLocal -PlibVersion="${{ steps.version.outputs.tag }}"
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -37,12 +58,12 @@ jobs:
             updater/build/outputs/aar/*.aar
             updater/build/reports/tests/
 
-      # A tag such as v1.0.0 makes a release; JitPack then builds that tag for apps to use.
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
-          cp updater/build/outputs/aar/updater-release.aar "android-app-auto-update-${GITHUB_REF_NAME}.aar"
-          gh release create "${GITHUB_REF_NAME}" "android-app-auto-update-${GITHUB_REF_NAME}.aar" \
-            --title "${GITHUB_REF_NAME}" --generate-notes
+          cp updater/build/outputs/aar/updater-release.aar "android-app-auto-update-${TAG}.aar"
+          gh release create "$TAG" "android-app-auto-update-${TAG}.aar" \
+            --target "$GITHUB_SHA" --title "$TAG" --generate-notes

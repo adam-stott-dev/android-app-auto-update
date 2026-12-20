@@ -115,6 +115,14 @@ adb shell appops set <your.package> REQUEST_INSTALL_PACKAGES allow
 `BANNER` and `SCREEN` show over other apps only if the app has "display over other apps";
 without it the banner falls back to a toast and `SCREEN` waits until the app is opened.
 
+## Versions
+
+Every merge to `main` publishes the next version as a
+[GitHub release](https://github.com/adam-stott-dev/android-app-auto-update/releases), and
+JitPack builds it the first time an app asks for it. The version is `MAJOR.MINOR` from
+`version.txt` plus the next patch number. Edit `version.txt` to start a new minor or major
+version.
+
 ## Licence
 
 MIT
