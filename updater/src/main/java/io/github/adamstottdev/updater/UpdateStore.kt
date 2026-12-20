@@ -12,6 +12,11 @@ internal class UpdateStore(context: Context) {
     fun autoCheck(default: Boolean) = prefs.getBoolean(KEY_AUTO, default)
     fun setAutoCheck(on: Boolean) = prefs.edit().putBoolean(KEY_AUTO, on).apply()
 
+    fun checkHours(default: Long) = prefs.getLong(KEY_CHECK_HOURS, default)
+    fun setCheckHours(h: Long) = prefs.edit().putLong(KEY_CHECK_HOURS, h).apply()
+    fun reminderHours(default: Long) = prefs.getLong(KEY_REMINDER_HOURS, default)
+    fun setReminderHours(h: Long) = prefs.edit().putLong(KEY_REMINDER_HOURS, h).apply()
+
     fun beta(default: Boolean) = prefs.getBoolean(KEY_BETA, default)
     fun setBeta(on: Boolean) = prefs.edit().putBoolean(KEY_BETA, on).apply()
 
@@ -75,6 +80,8 @@ internal class UpdateStore(context: Context) {
     private companion object {
         const val KEY_AUTO = "auto_check"
         const val KEY_BETA = "beta"
+        const val KEY_CHECK_HOURS = "check_hours"
+        const val KEY_REMINDER_HOURS = "reminder_hours"
         const val KEY_SOURCE = "source"
         const val KEY_RUN_VERSION = "last_run_version"
         const val KEY_LAST_CHECK = "last_check_at"
