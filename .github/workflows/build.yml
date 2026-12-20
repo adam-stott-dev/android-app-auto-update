@@ -2,7 +2,7 @@ name: Build
 
 # Pull requests: test and build.
 # Merges to main: test, build and publish the next version as a GitHub release,
-# which JitPack then serves to apps. The version is MAJOR.MINOR from version.txt
+# which JitPack then serves to apps, and upload it to Maven Central. The version is MAJOR.MINOR from version.txt
 # plus the next patch number, so 1.0 gives v1.0.0, v1.0.1, ... Change version.txt
 # to start a new minor or major version.
 on:
@@ -57,6 +57,20 @@ jobs:
           path: |
             updater/build/outputs/aar/*.aar
             updater/build/reports/tests/
+
+      - name: Publish to Maven Central
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          if [ -z "$ORG_GRADLE_PROJECT_mavenCentralUsername" ] || [ -z "$ORG_GRADLE_PROJECT_signingInMemoryKey" ]; then
+            echo "::warning::Maven Central secrets aren't set, so this version is only on JitPack."
+            exit 0
+          fi
+          ./gradlew --no-daemon :updater:publishToMavenCentral -PlibVersion="${{ steps.version.outputs.tag }}"
 
       - name: Publish release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

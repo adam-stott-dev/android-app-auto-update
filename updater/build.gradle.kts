@@ -1,7 +1,7 @@
 plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.android")
-    `maven-publish`
+    id("com.vanniktech.maven.publish")
 }
 
 val libVersion = (findProperty("libVersion") as String?)?.removePrefix("v") ?: "0.0.0-SNAPSHOT"
@@ -23,10 +23,6 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
-
-    publishing {
-        singleVariant("release") { withSourcesJar() }
-    }
 }
 
 kotlin {
@@ -44,13 +40,34 @@ dependencies {
     testImplementation("org.json:json:20250517")
 }
 
-publishing {
-    publications {
-        register<MavenPublication>("release") {
-            groupId = "io.github.adam-stott-dev"
-            artifactId = "android-app-auto-update"
-            version = libVersion
-            afterEvaluate { from(components["release"]) }
+mavenPublishing {
+    coordinates("io.github.adam-stott-dev", "android-app-auto-update", libVersion)
+    // Uploads to Maven Central and releases it there once its checks pass.
+    publishToMavenCentral(automaticRelease = true)
+    // Maven Central needs signed files; local and JitPack builds have no key and skip it.
+    if (providers.gradleProperty("signingInMemoryKey").isPresent) signAllPublications()
+
+    pom {
+        name.set("android-app-auto-update")
+        description.set("Keep a sideloaded Android or Android TV app up to date from its GitHub releases.")
+        url.set("https://github.com/adam-stott-dev/android-app-auto-update")
+        licenses {
+            license {
+                name.set("MIT License")
+                url.set("https://opensource.org/licenses/MIT")
+            }
+        }
+        developers {
+            developer {
+                id.set("adam-stott-dev")
+                name.set("Adam Stott")
+                url.set("https://github.com/adam-stott-dev")
+            }
+        }
+        scm {
+            url.set("https://github.com/adam-stott-dev/android-app-auto-update")
+            connection.set("scm:git:https://github.com/adam-stott-dev/android-app-auto-update.git")
+            developerConnection.set("scm:git:ssh://git@github.com/adam-stott-dev/android-app-auto-update.git")
         }
     }
 }

@@ -19,25 +19,17 @@ Small: Kotlin, plain Android views, and WorkManager for the daily check.
 
 ## Add it to an app
 
-`settings.gradle.kts`:
-
-```kotlin
-dependencyResolutionManagement {
-    repositories {
-        google()
-        mavenCentral()
-        maven("https://jitpack.io")
-    }
-}
-```
-
-`app/build.gradle.kts`:
+It's on Maven Central, so there's nothing to add to your repositories. In `app/build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("com.github.adam-stott-dev:android-app-auto-update:v1.0.0")
+    implementation("io.github.adam-stott-dev:android-app-auto-update:1.0.1")
 }
 ```
+
+The newest version is on the [releases page](https://github.com/adam-stott-dev/android-app-auto-update/releases).
+It's also on [JitPack](https://jitpack.io/#adam-stott-dev/android-app-auto-update) as
+`com.github.adam-stott-dev:android-app-auto-update:v1.0.1`.
 
 The library adds the `INTERNET` and `REQUEST_INSTALL_PACKAGES` permissions to your app.
 
@@ -117,9 +109,9 @@ without it the banner falls back to a toast and `SCREEN` waits until the app is 
 
 ## Versions
 
-Every merge to `main` publishes the next version as a
-[GitHub release](https://github.com/adam-stott-dev/android-app-auto-update/releases), and
-JitPack builds it the first time an app asks for it. The version is `MAJOR.MINOR` from
+Every merge to `main` publishes the next version to Maven Central and as a
+[GitHub release](https://github.com/adam-stott-dev/android-app-auto-update/releases), which
+JitPack builds the first time an app asks for it. The version is `MAJOR.MINOR` from
 `version.txt` plus the next patch number. Edit `version.txt` to start a new minor or major
 version.
 
