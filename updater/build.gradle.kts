@@ -1,7 +1,7 @@
 plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.android")
-    id("com.vanniktech.maven.publish") version "0.37.0"
+    id("com.vanniktech.maven.publish")
 }
 
 val libVersion = (findProperty("libVersion") as String?)?.removePrefix("v") ?: "0.0.0-SNAPSHOT"
